@@ -1,6 +1,7 @@
 const ort = require("onnxruntime-node");
 const path = require("path");
 const fs = require("fs");
+const Prediction = require("../models/prediction.model"); // Ajusta el nombre si tu archivo se llama distinto
 
 // Rutas de los archivos del modelo
 const modelPath = path.join(
@@ -29,8 +30,15 @@ function getFeatures() {
     return norm.features;
 }
 
-// Realizar predicción
-async function predict(features) {
+// Realizar predicción y guardarla en MongoDB
+async function predict(features, meta = {}) {
+
+    // Comprobar que el modelo esté cargado
+    if (!session) {
+        const error = new Error("El modelo ONNX no está inicializado");
+        error.status = 503;
+        throw error;
+    }
 
     // Validar entrada
     if (
@@ -73,13 +81,26 @@ async function predict(features) {
         (performance.now() - inicio).toFixed(2)
     );
 
-    const prediction = resultado[session.outputNames[0]].data[0];
+    const prediction = Number(resultado[session.outputNames[0]].data[0]);
 
-
-    // Devolver los valores
-    return {
-        prediction: prediction,
+    // Guardar en MongoDB (creará la colección "predictions")
+    const safeMeta = meta || {};
+    const saved = await Prediction.create({
+        dataId: safeMeta.dataId,
+        features,
+        prediction,
+        featureCount: features.length,
+        source: safeMeta.source || "unknown",
+        correlationId: safeMeta.correlationId,
         latencyMs
+    });
+
+    // Devolver los valores con predictionId y timestamp
+    return {
+        predictionId: saved._id.toString(),
+        prediction: saved.prediction,
+        timestamp: saved.createdAt.toISOString(),
+        latencyMs: saved.latencyMs
     };
 }
 
