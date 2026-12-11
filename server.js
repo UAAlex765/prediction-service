@@ -2,8 +2,8 @@ const mongoose = require("mongoose");
 const app = require("./src/app");
 const predictionService = require("./src/services/prediction.service");
 
-const PORT = 3002;
-const MONGO_URI = "mongodb://localhost:27017/predictions_db";
+const PORT = process.env.PORT || 3002;
+const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/predictions_db";
 
 async function iniciar() {
   // Conexión a MongoDB
